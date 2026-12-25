@@ -617,10 +617,12 @@
 (function(){
   "use strict";
   var $=function(id){return document.getElementById(id)};
+  var DEFAULT_MSG="圣诞快乐\n接下来是雪花、圣诞节、新年\n和更好的我们";
   var state={to:"好朋友",from:"Илиан",photos:[],
-    msg:"圣诞快乐\n接下来是雪花、圣诞节、新年\n和更好的我们",
+    msg:DEFAULT_MSG,
     sign:""};
   var JPEG_PREFIX="data"+":image/jpeg;base64,";
+  /* 复制出去的链接指向干净地址（无横幅、微信点开直接玩），比 muse 公开链接短一截 */
   var PUBLIC_CARD_URL="https://nmvn666.github.io/3d-christmas-card/";
   /* 旧链接清理：落款只显示 Илиан，旧名字和旧落款句一律去掉 */
   function cleanFrom(v){
@@ -635,16 +637,120 @@
       .replace(/king/gi,"Илиан")
       .replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
   }
+  /* ===== 链接编码（为什么链接长、怎么变短）=====
+     没有服务器存信，收件人/祝福/照片只能编码进链接本身随链接带过去，
+     所以链接必然比普通网址长。旧版把整段 JSON 做 base64：汉字在 UTF-8 里
+     占 3 字节、base64 后变 4 个字符，再加上字段名和默认值，白白撑长。
+     新版（以 z 开头）改成紧凑位编码：默认值不写、字段名不写，汉字 16 位、
+     英文 9 位、俄文 11 位打包后再转 base64url，同样一封信短四成左右。
+     照片本身就是压缩数据压不动，仍以 base64 附在后面（用 . 分隔）。
+     旧版长链接（eyJ 开头）继续能解码，已经发出去的链接不受影响。 */
+  var B64URL="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  function codePoints(str){
+    var out=[],i=0;
+    while(i<str.length){
+      var c=str.charCodeAt(i);
+      if(c>=0xD800&&c<=0xDBFF&&i+1<str.length){
+        var d=str.charCodeAt(i+1);
+        if(d>=0xDC00&&d<=0xDFFF){out.push(0x10000+((c-0xD800)<<10)+(d-0xDC00));i+=2;continue}
+      }
+      out.push(c);i++;
+    }
+    return out;
+  }
+  function charFromCp(cp){
+    if(cp<0x10000)return String.fromCharCode(cp);
+    cp-=0x10000;
+    return String.fromCharCode(0xD800+(cp>>10),0xDC00+(cp&0x3FF));
+  }
+  function encodeTextV2(to,from,msg){
+    var fields=[to==="好朋友"?"":to,from==="Илиан"?"":from,msg===DEFAULT_MSG?"":msg];
+    var cps=fields.map(function(f){return codePoints(f)});
+    cps[0]=cps[0].slice(0,12);cps[1]=cps[1].slice(0,12);cps[2]=cps[2].slice(0,120);
+    var bits=[];
+    function put(v,n){for(var i=n-1;i>=0;i--)bits.push((v>>i)&1)}
+    put(cps[0].length,4);put(cps[1].length,4);put(cps[2].length,7);
+    cps.forEach(function(list){
+      list.forEach(function(cp){
+        if(cp>=0x4E00&&cp<=0x9FFF){put(0,1);put(cp-0x4E00,15)}
+        else if(cp<128){put(2,2);put(cp,7)}
+        else if(cp>=0x400&&cp<=0x4FF){put(6,3);put(cp-0x400,8)}
+        else if(cp>=0xFF00&&cp<=0xFFEF){put(28,5);put(cp-0xFF00,8)}
+        else if(cp>=0x3000&&cp<=0x30FF){put(29,5);put(cp-0x3000,8)}
+        else if(cp<0x10000){put(30,5);put(cp,16)}
+        else{put(31,5);put(cp,21)}
+      });
+    });
+    while(bits.length%6)bits.push(0);
+    var out="";
+    for(var i=0;i<bits.length;i+=6){
+      var v=0;for(var j=0;j<6;j++)v=(v<<1)|bits[i+j];
+      out+=B64URL.charAt(v);
+    }
+    return out;
+  }
+  function decodeTextV2(code){
+    var bits=[],i,j;
+    for(i=0;i<code.length;i++){
+      var v=B64URL.indexOf(code.charAt(i));
+      if(v<0)return null;
+      for(j=5;j>=0;j--)bits.push((v>>j)&1);
+    }
+    var pos=0;
+    function get(n){
+      if(pos+n>bits.length)throw new Error("short");
+      var v=0;for(var k=0;k<n;k++)v=(v<<1)|bits[pos++];
+      return v;
+    }
+    var lens=[get(4),get(4),get(7)],fields=["","",""];
+    for(var f=0;f<3;f++){
+      for(var n=0;n<lens[f];n++){
+        var cp;
+        if(get(1)===0)cp=0x4E00+get(15);
+        else if(get(1)===0)cp=get(7);
+        else if(get(1)===0)cp=0x400+get(8);
+        else{
+          var tag=get(2);
+          if(tag===0)cp=0xFF00+get(8);
+          else if(tag===1)cp=0x3000+get(8);
+          else if(tag===2)cp=get(16);
+          else cp=get(21);
+        }
+        fields[f]+=charFromCp(cp);
+      }
+    }
+    return fields;
+  }
   function encodeState(){
     state.from=cleanFrom(state.from);state.msg=cleanText(state.msg)||state.msg;state.sign="";
-    var json=JSON.stringify({t:"letter",to:state.to,f:state.from,m:state.msg,s:"",e:"navy",w:"snow",
-      p:state.photos.map(function(d){return d.indexOf(JPEG_PREFIX)===0?d.slice(JPEG_PREFIX.length):d})});
-    var bytes=new TextEncoder().encode(json),bin="";
-    bytes.forEach(function(b){bin+=String.fromCharCode(b)});
-    return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    var code="z"+encodeTextV2(state.to,state.from,state.msg);
+    var photos=state.photos
+      .map(function(d){return d.indexOf(JPEG_PREFIX)===0?d.slice(JPEG_PREFIX.length):d})
+      .filter(function(d){return d.length>100})
+      .map(function(d){return d.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")});
+    if(photos.length)code+="."+photos.join(".");
+    return code;
   }
   function decodeState(code){
     try{
+      if(code.charAt(0)==="z"){
+        var parts=code.slice(1).split(".");
+        var fields=decodeTextV2(parts[0]);
+        if(!fields)return false;
+        state.to=cleanText(fields[0]).slice(0,12)||"好朋友";
+        state.from=cleanFrom(fields[1]);
+        state.sign="";
+        state.msg=cleanText(fields[2]).slice(0,120)||DEFAULT_MSG;
+        state.photos=parts.slice(1,7)
+          .filter(function(x){return x.length>100&&/^[A-Za-z0-9_-]+$/.test(x)})
+          .map(function(x){
+            var b64=x.replace(/-/g,"+").replace(/_/g,"/");
+            while(b64.length%4)b64+="=";
+            return JPEG_PREFIX+b64;
+          });
+        return true;
+      }
+      /* 旧版长链接：整段 JSON 的 base64，继续兼容 */
       var b64=code.replace(/-/g,"+").replace(/_/g,"/");
       while(b64.length%4)b64+="=";
       var bin=atob(b64),bytes=new Uint8Array(bin.length);
@@ -1639,7 +1745,7 @@
   function refreshLink(){
     var link=fullLink();
     $("linkText").value=link;
-    $("linkMeta").textContent="完整链接共 "+link.length+" 字，以 https://muse.ai/s/3dhe-qia 开头，祝福和照片都在这一整条里。复制后粘贴出来应和这里一模一样，少一段都打不开。";
+    $("linkMeta").textContent="链接共 "+link.length+" 字。后面那串不是乱码：没有服务器存信，收件人、祝福"+(state.photos.length?"和照片":"")+"只能编码进链接里随它一起发过去，所以比普通网址长；已换紧凑编码，比旧版短四成左右。复制要整条一起复制，少一段朋友就看不到你的祝福。";
     return link;
   }
   function setLinkStatus(text,kind){
@@ -1702,7 +1808,7 @@
     var link=refreshLink();
     copyText(link,function(ok){
       if(ok){
-        setLinkStatus("完整链接已复制好（共 "+link.length+" 字），去微信粘贴发给好友；粘贴出来应以 https://muse.ai/s/3dhe-qia 开头","ok");
+        setLinkStatus("链接已复制好（共 "+link.length+" 字），去微信粘贴发给好友；粘贴出来应以 https://nmvn666.github.io/ 开头，整条都要在","ok");
         $("sealBtn").textContent="已复制 · 去微信粘贴发送";
         clearTimeout(sealTimer);
         sealTimer=setTimeout(function(){$("sealBtn").textContent=sealLabel},4000);
