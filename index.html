@@ -453,7 +453,13 @@
     padding:7px 13px;border-radius:999px;font-size:11.5px;letter-spacing:.08em;color:#ffe9f5;
     background:rgba(14,16,44,.74);border:1px solid rgba(247,168,216,.45);
     opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .5s,transform .5s}
-  #songTag.show{opacity:1;transform:none}
+  #songTag.show{opacity:1;transform:none;white-space:nowrap}
+  /* 自动播放被浏览器拦下时：音乐按钮呼吸提示，点任意处即可响 */
+  #musicBtn.pending{color:#fff0f8;border-color:rgba(247,168,216,.85);
+    animation:musicPulse 1.6s ease-in-out infinite}
+  @keyframes musicPulse{0%,100%{box-shadow:0 0 0 0 rgba(247,168,216,0)}
+    50%{box-shadow:0 0 20px rgba(247,168,216,.6)}}
+  @media (prefers-reduced-motion:reduce){#musicBtn.pending{animation:none}}
 </style>
 </head>
 <body>
@@ -1871,6 +1877,7 @@
      旋律照原曲主歌+副歌，页面内用 WebAudio 合成钢琴/贝斯/铃铛伴奏，
      不依赖任何外部音频文件，微信里点开链接也能直接播。 */
   var audio=null,master=null,verb=null,noiseBuf=null,musicOn=false;
+  var musicPending=false,musicStoppedByUser=false;
   var session=null,schedTimer=null,nextBarTime=0,barIdx=0;
   var BEAT=60/116; /* 116 BPM */
   function mf(m){return 440*Math.pow(2,(m-69)/12)}
@@ -2017,7 +2024,8 @@
       var nd=noiseBuf.getChannelData(0);
       for(var j=0;j<nd.length;j++)nd[j]=Math.random()*2-1;
     }
-    if(audio.state==="suspended")audio.resume();
+    if(audio.state!=="running"&&audio.resume)audio.resume();
+    if(session&&schedTimer)return; /* 已排好曲子，只等放行，不重复叠加 */
     session=audio.createGain();session.gain.value=0.9;
     session.connect(master);session.connect(verb);
     barIdx=0;nextBarTime=audio.currentTime+0.07;
@@ -2033,13 +2041,64 @@
       setTimeout(function(){try{s.disconnect()}catch(e){}},350);
     }
   }
-  $("musicBtn").addEventListener("click",function(){
-    musicOn=!musicOn;
+  /* ---------- 点开就有音乐 ----------
+     打开页面立刻自动播；微信里等 WeixinJSBridgeReady 放行后播，
+     其它浏览器若拦下自动播放，任意点一下/拖一下画面（或按任意键）
+     就响，不用去找音乐按钮。手动关掉后不再自动响。 */
+  function updateMusicUI(){
     $("musicBtn").classList.toggle("on",musicOn);
+    $("musicBtn").classList.toggle("pending",musicPending&&!musicOn);
     $("musicBtn").textContent=musicOn?"♫":"♪";
-    $("songTag").classList.toggle("show",musicOn);
-    if(musicOn){startMusic();toast("♪ IU《미리 메리 크리스마스》")}
-    else stopMusic();
+    $("songTag").textContent=musicOn?"♪ IU · 미리 메리 크리스마스":"♪ 点任意处就有音乐";
+    $("songTag").classList.toggle("show",musicOn||musicPending);
+  }
+  function tryStartMusic(manual){
+    if(musicOn)return;
+    if(musicStoppedByUser&&!manual)return;
+    startMusic();
+    var settled=false;
+    function check(){
+      if(settled||musicOn)return;
+      if(audio&&audio.state==="running"){
+        settled=true;musicOn=true;musicPending=false;updateMusicUI();
+        if(manual)toast("♪ IU《미리 메리 크리스마스》");
+      }else{
+        musicPending=true;updateMusicUI();
+      }
+    }
+    if(audio){
+      audio.onstatechange=check;
+      if(audio.state!=="running"&&audio.resume){
+        var p=audio.resume();
+        if(p&&p.then)p.then(check,check);
+      }
+    }
+    check();
+    setTimeout(check,120);
+  }
+  function gestureStartMusic(e){
+    if(musicOn||musicStoppedByUser)return;
+    if(e&&e.target&&e.target.closest&&e.target.closest("#musicBtn"))return;
+    tryStartMusic(false);
+  }
+  document.addEventListener("pointerdown",gestureStartMusic,true);
+  document.addEventListener("touchstart",gestureStartMusic,{capture:true,passive:true});
+  document.addEventListener("click",gestureStartMusic,true);
+  document.addEventListener("keydown",gestureStartMusic,true);
+  /* 微信内置浏览器：桥就绪时允许自动播放 */
+  if(window.WeixinJSBridge)tryStartMusic(false);
+  else document.addEventListener("WeixinJSBridgeReady",function(){tryStartMusic(false)},false);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden&&musicPending)tryStartMusic(false);
+  });
+  $("musicBtn").addEventListener("click",function(){
+    if(musicOn){
+      musicOn=false;musicPending=false;musicStoppedByUser=true;
+      stopMusic();updateMusicUI();
+    }else{
+      musicStoppedByUser=false;
+      tryStartMusic(true);
+    }
   });
 
   $("replayBtn").addEventListener("click",function(){replayIntro()});
@@ -2055,6 +2114,8 @@
   /* 点开第一秒就是视频开场：黑屏星空，雪花飞舞画螺旋 */
   if(reduced){born=performance.now()-20000;document.body.classList.add("done")}
   else document.body.classList.add("play");
+  /* 点开就有音乐：立刻尝试自动播，被拦下则等任意一次触摸 */
+  tryStartMusic(false);
 })();
 </script>
 </body>
