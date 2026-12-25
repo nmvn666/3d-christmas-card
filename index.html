@@ -463,7 +463,7 @@
   <button id="replayBtn">重播开场</button>
   <div id="blessing">
     <div class="rule">✦</div>
-    <div class="dear" id="bDear">Dear 好朋友,</div>
+    <div class="dear" id="bDear">For 好朋友,</div>
     <div class="msg" id="bMsg"></div>
   </div>
   <div id="hint">左 右 旋 转 &nbsp;·&nbsp; 上 下 俯 视 &nbsp;·&nbsp; 点 照 片</div>
@@ -544,7 +544,7 @@
           </svg>
         </div>
         <div class="card-face card-inner">
-          <div class="dear"><i>Dear</i> <span id="cTo">好朋友</span>.</div>
+          <div class="dear"><i>For</i> <span id="cTo">好朋友</span>.</div>
           <div class="body" id="cMsg"></div>
           <div class="sign" id="cSign"></div>
           <div class="date" id="cDate">2026.12.25</div>
@@ -669,7 +669,7 @@
     state.from=cleanFrom(state.from);
     state.msg=cleanText(state.msg)||state.msg;
     state.sign="";
-    $("bDear").textContent="Dear "+state.to+",";
+    $("bDear").textContent="For "+state.to+",";
     var bm=$("bMsg");bm.textContent="";
     var lines=state.msg.split("\n");
     lines.forEach(function(line,i){
