@@ -1329,14 +1329,15 @@
   var prevT=performance.now();
   var elLetter=$("letterScene"),elMaker=$("maker"),elLightbox=$("lightbox");
   var qFrac=1,qAcc=0,qCnt=0,qCool=0;
+  var rafPending=false;
+  function scheduleFrame(){
+    if(rafPending)return;
+    rafPending=true;
+    requestAnimationFrame(function(t){rafPending=false;frame(t)});
+  }
   function frame(t){
     frame._callT=t;
-    requestAnimationFrame(frame);
-  /* 微信里动画帧被掐住时手动补画一帧，画面不会停在黑屏 */
-  setInterval(function(){
-    if(document.hidden)return;
-    if(performance.now()-(frame._callT||0)>2500)frame(performance.now());
-  },1000);
+    scheduleFrame();
     var rawDt=t-prevT,dt=Math.min(50,rawDt);prevT=t;
     if(elLetter.classList.contains("show")||elLightbox.classList.contains("show"))return;
     if(elMaker.classList.contains("show")){
@@ -1512,7 +1513,14 @@
     }
     ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
   }
-  requestAnimationFrame(frame);
+  scheduleFrame();
+  /* 微信里动画帧被掐住时手动补画一帧，画面不会停在黑屏。
+     注意：这个定时器只能注册一次，绝不能写进 frame 里面——
+     写进去每帧新增一个，几秒就把主线程拖死、整页黑屏。 */
+  setInterval(function(){
+    if(document.hidden)return;
+    if(performance.now()-(frame._callT||0)>2500)frame(performance.now());
+  },1000);
 
   /* 拖动 360° 环绕 / 上下俯仰 / 双指缩放 / 点元素互动 */
   var pointers={},dragMoved=0,lastX=0,lastY=0,pinchD=0,downT=0;
@@ -1549,12 +1557,22 @@
     document.body.classList.remove("play");document.body.classList.add("done");
     updateCode(99999);
   }
+  /* 保险：开场万一卡住，9 秒后强制结束开场，
+     标题和祝福一定显出来，不会一直黑着 */
+  var introFailsafe=null;
+  function armIntroFailsafe(){
+    clearTimeout(introFailsafe);
+    introFailsafe=setTimeout(function(){
+      if(document.body.classList.contains("play"))skipIntro();
+    },9000);
+  }
   function replayIntro(){
     born=performance.now()-250;rotY=0;velY=0;tilt=0.30;lastCodeKey="";
     document.body.classList.remove("done","play");
     void document.body.offsetWidth;
     document.body.classList.add(reduced?"done":"play");
     if(reduced)born=performance.now()-20000;
+    else armIntroFailsafe();
     $("hint").style.opacity="";
   }
   function tapScene(x,y){
@@ -1939,7 +1957,7 @@
   render();syncInputs();refreshPhotoUI();
   /* 点开第一秒就是视频开场：黑屏星空，雪花飞舞画螺旋 */
   if(reduced){born=performance.now()-20000;document.body.classList.add("done")}
-  else document.body.classList.add("play");
+  else{document.body.classList.add("play");armIntroFailsafe()}
   /* 点开就有音乐：EXO《Christmas Day》从 0:59 尝试自动播放 */
   tryStartMusic();
   window.__cardBooted=true;
