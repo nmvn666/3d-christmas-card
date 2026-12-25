@@ -620,8 +620,22 @@
     msg:"圣诞快乐\n接下来是雪花、圣诞节、新年\n和更好的我们",
     sign:""};
   var PUBLIC_CARD_URL="https://nmvn666.github.io/3d-christmas-card/";
+  /* 旧链接清理：落款只显示 Илиан，旧名字和旧落款句一律去掉 */
+  function cleanFrom(v){
+    v=String(v||"").trim();
+    if(!v||/king/i.test(v)||/亲手为你制作/.test(v)||/温暖祝福/.test(v))return "Илиан";
+    return v.slice(0,12);
+  }
+  function cleanText(v){
+    return String(v||"")
+      .replace(/温暖祝福\s*[—\-–]*\s*/g,"")
+      .replace(/[A-Za-z]*\s*亲手为你制作/g,"")
+      .replace(/king/gi,"Илиан")
+      .replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+  }
   function encodeState(){
-    var json=JSON.stringify({t:"letter",to:state.to,f:state.from,m:state.msg,s:state.sign,e:"navy",w:"snow",
+    state.from=cleanFrom(state.from);state.msg=cleanText(state.msg)||state.msg;state.sign="";
+    var json=JSON.stringify({t:"letter",to:state.to,f:state.from,m:state.msg,s:"",e:"navy",w:"snow",
       p:state.photos.map(function(d){return d.replace(/^data:image\/jpeg;base64,/,"")})});
     var bytes=new TextEncoder().encode(json),bin="";
     bytes.forEach(function(b){bin+=String.fromCharCode(b)});
@@ -635,9 +649,11 @@
       for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
       var o=JSON.parse(new TextDecoder().decode(bytes));
       if(!o||typeof o!=="object")return false;
-      state.to=String(o.to||state.to).slice(0,12);
-      state.from=String(o.f||state.from).slice(0,12);
-      state.msg=String(o.m||state.msg).slice(0,120);
+      state.to=cleanText(String(o.to||state.to)).slice(0,12)||"好朋友";
+      /* 旧链接参数里的寄件人/落款（o.f、o.s）不再沿用旧名字，落款只显示 Илиан */
+      state.from=cleanFrom(o.f);
+      state.sign="";
+      state.msg=(cleanText(String(o.m||state.msg)).slice(0,120))||state.msg;
       if(Array.isArray(o.p))state.photos=o.p.slice(0,6)
         .filter(function(x){return typeof x==="string"&&x.length>100})
         .map(function(x){return "data:image/jpeg;base64,"+x});
@@ -653,6 +669,9 @@
   function toast(t){var el=$("toast");el.textContent=t;el.classList.add("show");
     clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove("show")},2600)}
   function render(){
+    state.from=cleanFrom(state.from);
+    state.msg=cleanText(state.msg)||state.msg;
+    state.sign="";
     $("bDear").textContent="Dear "+state.to+",";
     var bm=$("bMsg");bm.textContent="";
     var lines=state.msg.split("\n");
@@ -674,9 +693,9 @@
   function syncInputs(){$("inTo").value=state.to;$("inFrom").value=state.from;
     $("inMsg").value=state.msg}
   function readInputs(){
-    state.to=$("inTo").value.trim()||"好朋友";
-    state.from=$("inFrom").value.trim()||"Илиан";
-    state.msg=$("inMsg").value.trim()||state.msg;
+    state.to=cleanText($("inTo").value)||"好朋友";
+    state.from=cleanFrom($("inFrom").value);
+    state.msg=cleanText($("inMsg").value)||state.msg;
     render();refreshLink();
   }
   ["inTo","inFrom","inMsg"].forEach(function(id){
