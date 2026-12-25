@@ -991,19 +991,19 @@
     sparks.sort(function(a,b){return a.c-b.c});
   }
   var ground=[];
-  for(var j=0;j<(weak?380:800);j++){
+  for(var j=0;j<(weak?540:1150);j++){
     var gr2=0.10+Math.pow(Math.random(),0.55)*1.25;
     var ga=rnd(0,Math.PI*2);
     ground.push({x:Math.sin(ga)*gr2,z:Math.cos(ga)*gr2,s:rnd(0.7,1.9),
       c:(Math.random()*8)|0,tw:(Math.random()*256)|0,th:Math.random()});
   }
   var stars=[];
-  for(var k=0;k<(weak?70:120);k++)stars.push({x:Math.random(),y:Math.random(),s:rnd(0.5,1.4),tw:rnd(0,Math.PI*2)});
+  for(var k=0;k<(weak?115:195);k++)stars.push({x:Math.random(),y:Math.random(),s:rnd(0.5,1.4),tw:rnd(0,Math.PI*2)});
   var dust=[];
-  for(var m=0;m<(weak?42:70);m++)dust.push({x:Math.random(),y:Math.random(),s:rnd(0.5,1.5),v:rnd(0.005,0.016),ph:rnd(0,Math.PI*2)});
+  for(var m=0;m<(weak?78:125);m++)dust.push({x:Math.random(),y:Math.random(),s:rnd(0.5,1.5),v:rnd(0.005,0.016),ph:rnd(0,Math.PI*2)});
   /* 绕树漂浮的星尘颗粒：三维轨道环绕，俯视时同样看得到 */
   var stardust=[];
-  for(var sd=0;sd<(weak?130:220);sd++){
+  for(var sd=0;sd<(weak?300:480);sd++){
     var shy=Math.pow(Math.random(),0.85);
     stardust.push({
       r:0.42+Math.pow(Math.random(),0.8)*1.15,
