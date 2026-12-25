@@ -18,7 +18,7 @@
     text-shadow:0 0 12px rgba(170,195,255,.5)}
   #mcTitle{position:absolute;left:0;right:0;top:60.5dvh;z-index:5;text-align:center;pointer-events:none;
     line-height:0;
-    clip-path:inset(-12% 100% -18% 0)}
+    clip-path:inset(-12% 0 -18% 0)}
   #mcTitle svg{width:min(80vw,440px);height:auto;overflow:visible;
     filter:drop-shadow(0 0 14px rgba(170,200,255,.65))}
   body.play #mcTitle{animation:writeIn 1.9s cubic-bezier(.4,.05,.35,1) 8s both}
@@ -151,10 +151,8 @@
   @media (prefers-reduced-motion:reduce){.env-flap,.letter-card,.card-face{transition-duration:.01s}}
   #writeBtn.solid{background:linear-gradient(160deg,#ffffff,#c9d8f2);color:#1c2748;font-weight:600;
     border-color:rgba(255,255,255,.85);box-shadow:0 6px 22px rgba(170,200,255,.35);padding:9px 14px;font-size:12.5px}
-  #blessing{opacity:0}
   body.play #blessing{animation:blessIn 1.6s ease 9.5s both}
   body.done #blessing{opacity:1;animation:none}
-  #hint{opacity:0}
   body.play #hint{animation:hintIn 1.4s ease 10.2s both}
   body.done #hint{opacity:1;animation:none}
   @keyframes hintIn{from{opacity:0}to{opacity:1}}
@@ -389,17 +387,17 @@
      电脑：树右侧；手机：树旁下方。标题先写出，祝福逐行跟上。 */
   #blessing .bline{display:block}
   #blessing{background:radial-gradient(72% 92% at 50% 50%,rgba(5,4,24,.48),rgba(5,4,24,0) 78%)}
-  body.play #blessing{animation:blessBgIn 1.8s ease 5.35s both}
+  body.play #blessing{animation:blessBgIn 1.2s ease 2.2s both}
   @keyframes blessBgIn{from{opacity:0}to{opacity:1}}
-  body.play #mcTitle{animation:writeIn 2.2s cubic-bezier(.45,.02,.3,1) 4.4s both}
-  body.play #blessing .rule{animation:blessIn 1.1s ease 5.5s both}
-  body.play #blessing .dear{animation:blessIn 1.1s ease 5.85s both}
+  body.play #mcTitle{animation:writeIn 1.5s cubic-bezier(.45,.02,.3,1) 1.8s both}
+  body.play #blessing .rule{animation:blessIn .9s ease 2.3s both}
+  body.play #blessing .dear{animation:blessIn .9s ease 2.45s both}
   body.play #blessing .msg{animation:none}
   body.play #blessing .bline{animation:blessIn 1.1s ease both;
-    animation-delay:calc(6.25s + var(--i,0)*0.6s)}
+    animation-delay:calc(2.6s + var(--i,0)*0.35s)}
   body.play #blessing .from{animation:blessIn 1.1s ease both;
-    animation-delay:calc(6.45s + var(--n,3)*0.6s)}
-  body.play #hint{animation:hintIn 1.6s ease 9.4s both}
+    animation-delay:calc(2.75s + var(--n,3)*0.35s)}
+  body.play #hint{animation:hintIn 1.2s ease 4.2s both}
   @media(max-width:899px) and (orientation:portrait){
     #mcTitle{top:55.5dvh}
     #blessing{top:calc(55.5dvh + min(15vw,86px));padding:6px 24px 10px}
@@ -450,7 +448,16 @@
     background:rgba(14,16,44,.74);border:1px solid rgba(247,168,216,.45);
     opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .5s,transform .5s}
   #songTag.show{opacity:1;transform:none;white-space:nowrap}
+  /* 第一帧就有星空：画布/JS 还没就绪时点开也不黑屏 */
+  #treeScene{background:
+    radial-gradient(55% 38% at 22% 30%,rgba(150,60,140,.20),rgba(0,0,0,0) 70%),
+    radial-gradient(50% 36% at 78% 22%,rgba(50,110,200,.22),rgba(0,0,0,0) 70%),
+    radial-gradient(65% 45% at 55% 55%,rgba(90,60,170,.18),rgba(0,0,0,0) 72%),
+    radial-gradient(88% 58% at 50% 40%,#0a1030 0%,#050818 55%,#02030f 100%)}
 </style>
+<script>window.__cardBooted=false;setTimeout(function(){
+  if(!window.__cardBooted&&document.body){document.body.classList.remove("play");
+  document.body.classList.add("done")}},5000);</script>
 </head>
 <body>
 <section id="treeScene">
@@ -463,7 +470,7 @@
   <div id="blessing">
     <div class="rule">✦</div>
     <div class="dear" id="bDear">For 好朋友,</div>
-    <div class="msg" id="bMsg"></div>
+    <div class="msg" id="bMsg"><span class="bline" style="--i:0">圣诞快乐</span><span class="bline" style="--i:1">接下来是雪花、圣诞节、新年</span><span class="bline" style="--i:2">和更好的我们</span></div>
   </div>
   <div id="hint">左 右 旋 转 &nbsp;·&nbsp; 上 下 俯 视 &nbsp;·&nbsp; 点 照 片</div>
   <button id="writeBtn" class="solid">写一封 · 加照片</button>
@@ -862,7 +869,7 @@
   }
   var streaks=[];
   for(var q=0;q<70;q++)streaks.push({a:rnd(0,Math.PI*2),d:rnd(0.15,1),sp:rnd(0.7,1.6),len:rnd(0.05,0.16)});
-  var rotY=0,velY=0,tilt=0.30,zoom=1,lastInteract=0,born=performance.now(),photoFade=0,introDone=false;
+  var rotY=0,velY=0,tilt=0.30,zoom=1,lastInteract=0,born=performance.now()-250,photoFade=0,introDone=false;
   var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var fireworks=[],hitList=[];
   var starPos={x:0,y:0},giftPos={x:0,y:0};
@@ -1323,7 +1330,13 @@
   var elLetter=$("letterScene"),elMaker=$("maker"),elLightbox=$("lightbox");
   var qFrac=1,qAcc=0,qCnt=0,qCool=0;
   function frame(t){
+    frame._callT=t;
     requestAnimationFrame(frame);
+  /* 微信里动画帧被掐住时手动补画一帧，画面不会停在黑屏 */
+  setInterval(function(){
+    if(document.hidden)return;
+    if(performance.now()-(frame._callT||0)>2500)frame(performance.now());
+  },1000);
     var rawDt=t-prevT,dt=Math.min(50,rawDt);prevT=t;
     if(elLetter.classList.contains("show")||elLightbox.classList.contains("show"))return;
     if(elMaker.classList.contains("show")){
@@ -1337,7 +1350,7 @@
         if(avg>27&&qFrac>0.38){qFrac=Math.max(0.38,qFrac*0.72);qCool=t+5000}
         else if(avg<17&&qFrac<1&&t>qCool)qFrac=Math.min(1,qFrac*1.12);}
     }
-    var e=reduced?99999:t-born;
+    var e=reduced?99999:(t-born)*2.4;
     introDone=e>15800;
     if(introDone&&document.body.classList.contains("play")){
       document.body.classList.remove("play");document.body.classList.add("done");
@@ -1537,7 +1550,7 @@
     updateCode(99999);
   }
   function replayIntro(){
-    born=performance.now();rotY=0;velY=0;tilt=0.30;lastCodeKey="";
+    born=performance.now()-250;rotY=0;velY=0;tilt=0.30;lastCodeKey="";
     document.body.classList.remove("done","play");
     void document.body.offsetWidth;
     document.body.classList.add(reduced?"done":"play");
@@ -1860,7 +1873,7 @@
   /* ---------- 音乐：你视频里提取的 EXO《Christmas Day》，从歌曲 0:59 开始 ----------
      音频文件 assets/exo-059.mp3"assets/exo-059.mp3");
   songAudio.loop=true;
-  songAudio.preload="auto";
+  songAudio.preload="none";
   songAudio.volume=0.9;
   function updateMusicUI(){
     $("musicBtn").classList.toggle("on",musicOn);
@@ -1929,6 +1942,7 @@
   else document.body.classList.add("play");
   /* 点开就有音乐：EXO《Christmas Day》从 0:59 尝试自动播放 */
   tryStartMusic();
+  window.__cardBooted=true;
 })();
 </script>
 </body>
