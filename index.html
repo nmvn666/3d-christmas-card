@@ -550,7 +550,7 @@
       <div class="env-flap paper"></div>
       <div class="wax" id="wax"><span>✦</span></div>
       <div class="env-to" id="envTo">To · 好朋友</div>
-      <div class="env-from" id="envFrom">king 亲手为你制作</div>
+      <div class="env-from" id="envFrom">Илиан 亲手为你制作</div>
     </div>
   </div>
   <div id="tapHint">轻 点 火 漆 拆 信</div>
@@ -566,7 +566,7 @@
     <p class="sub">加照片 &nbsp;·&nbsp; 写祝福 &nbsp;·&nbsp; 复制链接发给朋友</p>
     <div class="row">
       <div><label>收件人</label><input id="inTo" maxlength="12" placeholder="好朋友"></div>
-      <div><label>寄件人</label><input id="inFrom" maxlength="12" placeholder="king"></div>
+      <div><label>寄件人</label><input id="inFrom" maxlength="12" placeholder="Илиан"></div>
     </div>
     <label>祝福语</label>
     <textarea id="inMsg" rows="4" maxlength="120"></textarea>
@@ -611,7 +611,7 @@
 (function(){
   "use strict";
   var $=function(id){return document.getElementById(id)};
-  var state={to:"好朋友",from:"king",photos:[],
+  var state={to:"好朋友",from:"Илиан",photos:[],
     msg:"圣诞快乐\n接下来是雪花、圣诞节、新年\n和更好的我们",
     sign:"温暖祝福"};
   var PUBLIC_CARD_URL="https://nmvn666.github.io/3d-christmas-card/";
@@ -671,7 +671,7 @@
     $("inMsg").value=state.msg;$("inSign").value=state.sign}
   function readInputs(){
     state.to=$("inTo").value.trim()||"好朋友";
-    state.from=$("inFrom").value.trim()||"king";
+    state.from=$("inFrom").value.trim()||"Илиан";
     state.msg=$("inMsg").value.trim()||state.msg;
     state.sign=$("inSign").value.trim()||"温暖祝福";
     render();refreshLink();
